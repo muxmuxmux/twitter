@@ -46,7 +46,7 @@ func (tc *TwitterConnector) GetCapabilities() *bridgev2.NetworkGeneralCapabiliti
 }
 
 func (tc *TwitterConnector) GetBridgeInfoVersion() (info, caps int) {
-	return 1, 13
+	return 1, 15
 }
 
 func supportedIfFFmpeg() event.CapabilitySupportLevel {
@@ -194,8 +194,11 @@ func init() {
 		event.StateRoomAvatar.Type:              {Level: event.CapLevelFullySupported},
 		event.StateBeeperDisappearingTimer.Type: {Level: event.CapLevelFullySupported},
 	}
-	xchatGroupCaps.MemberActions = nil
-	xchatGroupCaps.ID += "+xchat.2"
+	xchatGroupCaps.MemberActions = event.MemberFeatureMap{
+		event.MemberActionInvite: event.CapLevelFullySupported,
+		event.MemberActionKick:   event.CapLevelFullySupported,
+	}
+	xchatGroupCaps.ID += "+xchat.3"
 
 	dmCaps.State = event.StateFeatureMap{
 		event.StateBeeperDisappearingTimer.Type: {Level: event.CapLevelFullySupported},
@@ -237,6 +240,7 @@ func (tc *TwitterClient) GetCapabilities(_ context.Context, portal *bridgev2.Por
 		delete(caps.State, event.StateBeeperDisappearingTimer.Type)
 		if baseCaps == xchatGroupCaps {
 			caps.State = nil
+			caps.MemberActions = nil
 		}
 		caps.File = maps.Clone(baseCaps.File)
 		delete(caps.File, event.MsgFile)
