@@ -497,7 +497,30 @@ func (tc *TwitterConnector) wrapUserInfo(cli *twittermeow.Client, user *types.Us
 		Name:        ptr.Ptr(tc.Config.FormatDisplayname(user.ScreenName, user.Name)),
 		Avatar:      makeAvatar(cli, avatarURL),
 		Identifiers: []string{fmt.Sprintf("twitter:%s", user.ScreenName)},
+		// mux: the bio, location and verified mark the same user object carries.
+		ExtraProfile: userExtraProfile(user),
 	}
+}
+
+// userExtraProfile carries a user's bio, location and verified mark under the io.most.profile
+// extra profile key.
+func userExtraProfile(user *types.User) database.ExtraProfile {
+	fields := map[string]any{}
+	if v := strings.TrimSpace(user.Description); v != "" {
+		fields["bio"] = v
+	}
+	if v := strings.TrimSpace(user.Location); v != "" {
+		fields["location"] = v
+	}
+	if user.Verified || user.IsBlueVerified || user.ExtIsBlueVerified {
+		fields["verified"] = true
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	var ep database.ExtraProfile
+	ep.With("io.most.profile", fields)
+	return ep
 }
 
 func makeAvatar(cli *twittermeow.Client, avatarURL string) *bridgev2.Avatar {
