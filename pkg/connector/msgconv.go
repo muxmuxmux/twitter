@@ -282,6 +282,9 @@ func mergeXChatEditData(original, edit *types.MessageData) types.MessageData {
 }
 
 func (tc *TwitterClient) convertToMatrix(ctx context.Context, portal *bridgev2.Portal, intent bridgev2.MatrixAPI, msg *types.MessageData) *bridgev2.ConvertedMessage {
+	if msg.Call != nil {
+		return &bridgev2.ConvertedMessage{Parts: []*bridgev2.ConvertedMessagePart{xchatCallPart(msg.Call)}}
+	}
 	var replyTo *networkid.MessageOptionalPartID
 	if msg.ReplyData.ID != "" {
 		replyTo = &networkid.MessageOptionalPartID{
@@ -1077,5 +1080,30 @@ func (tc *TwitterClient) attachmentTweetToMatrix(ctx context.Context, portal *br
 	return &event.BeeperLinkPreview{
 		LinkPreview: linkPreview,
 		MatchedURL:  matchedURL,
+	}
+}
+
+// xchatCallPart is an X Chat call event as a call message: a Beeper call action and its state.
+func xchatCallPart(call *types.CallData) *bridgev2.ConvertedMessagePart {
+	callType, kind := event.BeeperActionMessageCallTypeVoice, "voice call"
+	if call.Video {
+		callType, kind = event.BeeperActionMessageCallTypeVideo, "video call"
+	}
+	body := map[string]string{"ringing": "Incoming " + kind, "missed": "Missed " + kind}[call.State]
+	if body == "" {
+		body = strings.ToUpper(kind[:1]) + kind[1:] + " ended"
+	}
+	extra := map[string]any{"most.call_state": call.State}
+	if call.DurationSec > 0 {
+		extra["most.call_duration"] = call.DurationSec
+	}
+	return &bridgev2.ConvertedMessagePart{
+		Type: event.EventMessage,
+		Content: &event.MessageEventContent{
+			MsgType:             event.MsgNotice,
+			Body:                body,
+			BeeperActionMessage: &event.BeeperActionMessage{Type: event.BeeperActionMessageCall, CallType: callType},
+		},
+		Extra: extra,
 	}
 }

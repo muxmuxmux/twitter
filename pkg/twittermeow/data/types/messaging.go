@@ -24,6 +24,9 @@ type MessageData struct {
 	// OriginalAttachments holds the raw payload attachments for reply preview storage.
 	// Populated during XChat message conversion and used to store in DB metadata.
 	OriginalAttachments []*payload.MessageAttachment `json:"-"`
+	// Call is set when the entry is an X Chat call event (started, missed or ended) rather than
+	// a message.
+	Call *CallData `json:"most_call,omitempty"`
 }
 
 type Message struct {
@@ -221,4 +224,12 @@ type EndAVBroadcast struct {
 	EndedAtMs      string `json:"ended_at_ms,omitempty"`
 	EndReason      string `json:"end_reason,omitempty"`
 	CallType       string `json:"call_type,omitempty"`
+}
+
+// CallData is an X Chat call event: its state ("ringing" for a call that started, "missed" or
+// "ended"), whether it is a video call, and its length when it ended.
+type CallData struct {
+	State       string `json:"state"`
+	Video       bool   `json:"video,omitempty"`
+	DurationSec int64  `json:"duration_sec,omitempty"`
 }

@@ -802,6 +802,13 @@ func (p *XChatEventProcessor) processMessageCreateEvent(ctx context.Context, evt
 		return p.emitEvent(ctx, convertXChatMessageEdit(evt, contents.MessageEdit, keyVersion))
 	}
 
+	// A call: started (ringing), missed or ended, bridged as a call message.
+	if call := xchatCallData(contents); call != nil {
+		msg := convertXChatMessageToTwitterMessage(evt, &payload.MessageContents{}, keyVersion)
+		msg.MessageData.Call = call
+		return p.emitEvent(ctx, msg)
+	}
+
 	// Empty MessageCreateEvent - this often happens when a message request is accepted.
 	// Emit a ConversationCreate event so the connector can create the room and backfill.
 	p.log.Debug().
@@ -1387,4 +1394,19 @@ type xchatSnapshotMessageBoundaryKey struct{}
 type xchatSnapshotMessageBoundary struct {
 	timestamp  time.Time
 	sequenceID string
+}
+
+// xchatCallData reads an entry's call event, or nil when it has none. X Chat says audio only,
+// so a call is video unless it says otherwise.
+func xchatCallData(contents *payload.MessageEntryContents) *types.CallData {
+	switch {
+	case contents.AvCallStarted != nil:
+		return &types.CallData{State: "ringing", Video: !ptr.Val(contents.AvCallStarted.IsAudioOnly)}
+	case contents.AvCallMissed != nil:
+		return &types.CallData{State: "missed", Video: !ptr.Val(contents.AvCallMissed.IsAudioOnly)}
+	case contents.AvCallEnded != nil:
+		return &types.CallData{State: "ended", Video: !ptr.Val(contents.AvCallEnded.IsAudioOnly),
+			DurationSec: ptr.Val(contents.AvCallEnded.DurationSeconds)}
+	}
+	return nil
 }
